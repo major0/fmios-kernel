@@ -52,9 +52,12 @@ void kmain(boot_info_t *boot_info)
 	klogf(KLOG_INFO, "Architecture: x86_64");
 
 	/* Display memory information */
-	klogf(KLOG_INFO, "Total Memory: 128 MB");
-	klogf(KLOG_INFO, "Usable Memory: 127 MB");
-	klogf(KLOG_INFO, "Memory Regions: 1");
+	uint32_t total_mb = (uint32_t)(boot_info->memory_map.total_memory / (1024 * 1024));
+	uint32_t usable_mb = (uint32_t)(boot_info->memory_map.usable_memory / (1024 * 1024));
+
+	klogf(KLOG_INFO, "Total Memory: %u MB", total_mb);
+	klogf(KLOG_INFO, "Usable Memory: %u MB", usable_mb);
+	klogf(KLOG_INFO, "Memory Regions: %u", boot_info->memory_map.num_regions);
 
 	/* Display command line if present */
 	if (boot_info->cmdline.length > 0) {

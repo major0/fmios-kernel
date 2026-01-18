@@ -4,7 +4,7 @@
 SUBDIRS = include lib arch/x86_64 kernel tests
 
 # Architecture symlink management for Stage 1 (x86_64 only)
-all-local:
+all-local: fmios.iso
 	@echo "Setting up architecture symlinks for x86_64..."
 	@test -d include || mkdir -p include
 	@test -d lib || mkdir -p lib
@@ -26,28 +26,35 @@ if ENABLE_MULTIBOOT2
 qemu-test: fmios.iso
 	@echo "Running QEMU test with Multiboot2 kernel via GRUB..."
 	@echo "Stage 1: Testing kernel boot and basic execution..."
-	@rm -f serial.log
-	@timeout 5s qemu-system-x86_64 -machine pc -serial file:serial.log -display none -cdrom fmios.iso || true
-	@if test -f serial.log && grep -q "FMI/OS Stage 1 - Hello World Kernel" serial.log; then \
-		echo "QEMU test PASSED: Kernel successfully booted via GRUB and executed"; \
-		rm -f serial.log; \
-	else \
-		echo "QEMU test FAILED: Kernel did not boot properly via GRUB"; \
-		if test -f serial.log; then echo "Serial output:"; cat serial.log; else echo "No serial.log file created"; fi; \
-		exit 0; \
-	fi
+	@$(top_srcdir)/scripts/qemu-bootstrap-test.sh x86_64 256 1 bios
+
+qemu-test-quick: fmios.iso
+	@echo "Running quick bootstrap smoke test..."
+	@$(top_srcdir)/scripts/run-bootstrap-tests.sh quick
+
+qemu-test-comprehensive: fmios.iso
+	@echo "Running comprehensive bootstrap test suite..."
+	@$(top_srcdir)/scripts/run-bootstrap-tests.sh all
+
+qemu-test-x86_64: fmios.iso
+	@echo "Running x86_64-specific bootstrap tests..."
+	@$(top_srcdir)/scripts/run-bootstrap-tests.sh x86_64
+
+qemu-test-memory: fmios.iso
+	@echo "Running memory detection tests..."
+	@$(top_srcdir)/scripts/run-bootstrap-tests.sh memory
 else
-qemu-test:
+qemu-test qemu-test-quick qemu-test-comprehensive qemu-test-x86_64 qemu-test-memory:
 	@echo "Multiboot2 support disabled - cannot run GRUB-based test"
 	@echo "Use --enable-multiboot2 to enable Multiboot2 support"
 endif
 else
-qemu-test:
+qemu-test qemu-test-quick qemu-test-comprehensive qemu-test-x86_64 qemu-test-memory:
 	@echo "GRUB not available - cannot create ISO for Multiboot2 testing"
 	@echo "Install grub-mkrescue and xorriso to enable ISO generation"
 endif
 else
-qemu-test:
+qemu-test qemu-test-quick qemu-test-comprehensive qemu-test-x86_64 qemu-test-memory:
 	@echo "QEMU not available - skipping test"
 endif
 
@@ -55,74 +62,38 @@ endif
 if HAVE_QEMU
 if HAVE_GRUB
 qemu-test-uefi: fmios.iso
-	@echo "Running QEMU test with UEFI firmware (OVMF) and GRUB..."
-	@echo "Stage 1: Testing GRUB-UEFI boot capability..."
-	@if test -f /usr/share/OVMF/OVMF_CODE_4M.fd && test -f /usr/share/OVMF/OVMF_VARS_4M.fd; then \
-		echo "OVMF firmware found - testing GRUB in UEFI mode..."; \
-		cp /usr/share/OVMF/OVMF_VARS_4M.fd /tmp/OVMF_VARS_4M.fd; \
-		rm -f uefi_serial.log; \
-		timeout 10s qemu-system-x86_64 \
-			-machine q35 \
-			-drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd \
-			-drive if=pflash,format=raw,file=/tmp/OVMF_VARS_4M.fd \
-			-cdrom fmios.iso \
-			-serial file:uefi_serial.log \
-			-display none \
-			-no-reboot || true; \
-		if test -f uefi_serial.log; then \
-			echo "UEFI boot test output:"; \
-			cat uefi_serial.log; \
-			if grep -q "FMI/OS Stage 1 - Hello World Kernel" uefi_serial.log; then \
-				if grep -q "Boot Protocol: Multiboot2" uefi_serial.log; then \
-					echo "UEFI test PASSED: Kernel booted via GRUB-UEFI (Multiboot2 protocol)"; \
-				else \
-					echo "UEFI test PASSED: Kernel booted via GRUB-UEFI"; \
-				fi; \
-			else \
-				echo "UEFI test FAILED: Kernel did not boot properly via GRUB-UEFI"; \
-			fi; \
-			rm -f uefi_serial.log; \
-		else \
-			echo "UEFI test FAILED: No serial output captured"; \
-		fi; \
-		rm -f /tmp/OVMF_VARS_4M.fd; \
-	elif test -f /usr/share/qemu/OVMF.fd; then \
-		echo "Legacy OVMF firmware found - testing GRUB in UEFI mode..."; \
-		rm -f uefi_serial.log; \
-		timeout 10s qemu-system-x86_64 \
-			-machine q35 \
-			-bios /usr/share/qemu/OVMF.fd \
-			-cdrom fmios.iso \
-			-serial file:uefi_serial.log \
-			-display none \
-			-no-reboot || true; \
-		if test -f uefi_serial.log; then \
-			echo "UEFI boot test output:"; \
-			cat uefi_serial.log; \
-			if grep -q "FMI/OS Stage 1 - Hello World Kernel" uefi_serial.log; then \
-				if grep -q "Boot Protocol: Multiboot2" uefi_serial.log; then \
-					echo "UEFI test PASSED: Kernel booted via GRUB-UEFI (Multiboot2 protocol)"; \
-				else \
-					echo "UEFI test PASSED: Kernel booted via GRUB-UEFI"; \
-				fi; \
-			else \
-				echo "UEFI test FAILED: Kernel did not boot properly via GRUB-UEFI"; \
-			fi; \
-			rm -f uefi_serial.log; \
-		else \
-			echo "UEFI test FAILED: No serial output captured"; \
-		fi; \
-	else \
-		echo "OVMF firmware not found - install ovmf package for UEFI testing"; \
-		echo "UEFI support: IMPLEMENTED (GRUB-UEFI testing requires OVMF firmware)"; \
-	fi
+	@echo "Running UEFI bootstrap tests..."
+	@$(top_srcdir)/scripts/run-bootstrap-tests.sh uefi
+
+qemu-test-uefi-quick: fmios.iso
+	@echo "Running quick UEFI bootstrap test..."
+	@$(top_srcdir)/scripts/qemu-bootstrap-test.sh x86_64 256 1 uefi
+
+# UEFI memory map parsing tests with different memory configurations
+test-uefi-memory-128mb: fmios.iso
+	@echo "Testing UEFI memory detection with 128MB..."
+	@$(top_srcdir)/scripts/qemu-bootstrap-test.sh x86_64 128 1 uefi
+
+test-uefi-memory-256mb: fmios.iso
+	@echo "Testing UEFI memory detection with 256MB..."
+	@$(top_srcdir)/scripts/qemu-bootstrap-test.sh x86_64 256 1 uefi
+
+test-uefi-memory-512mb: fmios.iso
+	@echo "Testing UEFI memory detection with 512MB..."
+	@$(top_srcdir)/scripts/qemu-bootstrap-test.sh x86_64 512 1 uefi
+
+# UEFI command line parameter extraction test
+test-uefi-cmdline-params: grub-cmdline.cfg
+	@echo "Testing UEFI command line parameter extraction..."
+	@$(MAKE) fmios-cmdline.iso
+	@$(top_srcdir)/scripts/qemu-bootstrap-test.sh x86_64 256 1 cmdline
 else
-qemu-test-uefi:
+qemu-test-uefi test-uefi-memory-128mb test-uefi-memory-256mb test-uefi-memory-512mb test-uefi-cmdline-params:
 	@echo "GRUB not available - cannot test GRUB-UEFI boot"
 	@echo "Install grub-mkrescue and xorriso to enable UEFI testing"
 endif
 else
-qemu-test-uefi:
+qemu-test-uefi test-uefi-memory-128mb test-uefi-memory-256mb test-uefi-memory-512mb test-uefi-cmdline-params:
 	@echo "QEMU not available - skipping UEFI test"
 endif
 
@@ -159,14 +130,35 @@ grub.cfg:
 	@echo '    multiboot2 /boot/fmi-kernel' >> grub.cfg
 	@echo '    boot' >> grub.cfg
 	@echo '}' >> grub.cfg
+
+# GRUB configuration file with command line parameters for testing
+grub-cmdline.cfg:
+	@echo "Creating GRUB configuration with command line parameters..."
+	@echo 'set timeout=1' > grub-cmdline.cfg
+	@echo 'set default=0' >> grub-cmdline.cfg
+	@echo 'menuentry "FMI/OS Kernel with Parameters" {' >> grub-cmdline.cfg
+	@echo '    multiboot2 /boot/fmi-kernel console=ttyS0,115200 debug=1 test=uefi' >> grub-cmdline.cfg
+	@echo '    boot' >> grub-cmdline.cfg
+	@echo '}' >> grub-cmdline.cfg
+
+# Command line test ISO
+fmios-cmdline.iso: kernel/fmi-kernel grub-cmdline.cfg
+	@echo "Creating command line test ISO with GRUB bootloader..."
+	@mkdir -p isodir-cmdline/boot/grub
+	@cp kernel/fmi-kernel isodir-cmdline/boot/
+	@cp grub-cmdline.cfg isodir-cmdline/boot/grub/grub.cfg
+	@grub-mkrescue -o fmios-cmdline.iso isodir-cmdline
+	@rm -rf isodir-cmdline
 else
-grub.cfg:
+grub.cfg grub-cmdline.cfg:
 	@echo "Multiboot2 support disabled - cannot create GRUB configuration"
 	@exit 1
 endif
 
 # Make qemu-test and ISO generation available as targets
-.PHONY: qemu-test qemu-test-uefi fmios.iso
+.PHONY: qemu-test qemu-test-quick qemu-test-comprehensive qemu-test-x86_64 qemu-test-memory \
+	qemu-test-uefi qemu-test-uefi-quick test-uefi-memory-128mb test-uefi-memory-256mb \
+	test-uefi-memory-512mb test-uefi-cmdline-params fmios.iso fmios-cmdline.iso
 
 # Distribution files
 EXTRA_DIST = \
@@ -180,7 +172,8 @@ EXTRA_DIST = \
 	.pre-commit-config.yaml
 
 # Configure-generated files that should be cleaned
-CLEANFILES = include/arch lib/arch fmios.iso grub.cfg
+CLEANFILES = include/arch lib/arch fmios.iso grub.cfg grub-cmdline.cfg fmios-cmdline.iso \
+	bootstrap_*.log serial.log uefi_*.log
 
 # Ensure proper build order
 kernel: include lib arch/x86_64
