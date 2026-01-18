@@ -21,6 +21,7 @@
 
 #include "klibc.h"
 #include <stdarg.h>
+#include <stdbool.h>
 #include <string.h>
 
 /* Simple serial output for x86_64 (COM1) */
@@ -116,6 +117,26 @@ int kvsnprintf(char *str, size_t size, const char *format, va_list ap)
 
 						if (negative && pos < size - 1) {
 							str[pos++] = '-';
+						}
+
+						while (len > 0 && pos < size - 1) {
+							str[pos++] = num_buf[--len];
+						}
+					}
+					break;
+				}
+				case 'u': {
+					unsigned int val = va_arg(ap, unsigned int);
+					char num_buf[32];
+					int len = 0;
+
+					if (val == 0) {
+						if (pos < size - 1)
+							str[pos++] = '0';
+					} else {
+						while (val > 0 && len < 31) {
+							num_buf[len++] = '0' + (val % 10);
+							val /= 10;
 						}
 
 						while (len > 0 && pos < size - 1) {

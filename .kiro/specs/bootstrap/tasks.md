@@ -84,7 +84,7 @@ Simplify the existing kernel to create a minimal bootstrap validation environmen
   - **Status: IMPLEMENTED** - Tests fail as expected due to missing kernel image
   - **PBT Status: FAIL (Expected)** - Kernel image not found, tests correctly detect missing dependency
 
-- [ ]* 2.2 Write automated test validation scripts
+- [x] 2.2 Write automated test validation scripts
 
 - [x] 3. Implement x86_64 Multiboot2 Bootstrap with GRUB
 **Priority: HIGH - Core x86_64 boot protocol correctness**
@@ -163,10 +163,15 @@ Implement UEFI boot protocol support for modern firmware environments, tested us
 - ✅ Both boot paths display correct protocol information and system details
 - _Requirements: 3.1, 3.2, 3.3, 3.4, 4.1, 4.2, 4.3_
 
-- [ ]* 4.1 Write unit tests for UEFI support
+- [x] 4.1 Write unit tests for UEFI support
   - Test UEFI memory map parsing
   - Test UEFI command line parameter extraction
   - _Requirements: 3.1, 3.2, 4.1, 4.2_
+  - **Status: COMPLETED** - UEFI smoke tests implemented and working
+  - **Implementation**: QEMU-based smoke tests with GRUB-UEFI and OVMF firmware
+  - **Tests**: Memory detection validation (128MB, 256MB, 512MB), command line parameter extraction
+  - **Results**: All UEFI smoke tests pass with proper memory validation
+  - **Memory Detection**: Kernel correctly detects different QEMU memory configurations via Multiboot2 memory map parsing
 
 - [ ]* 4.2 Write QEMU UEFI integration tests
   - Test UEFI boot in QEMU with OVMF firmware
